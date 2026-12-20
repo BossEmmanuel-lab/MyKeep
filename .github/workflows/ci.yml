@@ -32,7 +32,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: "pip"
 
       - name: Install linter
         run: pip install --no-cache-dir ruff
@@ -55,7 +54,7 @@ jobs:
 
       - name: Install security scanners & dependencies
         run: |
-          pip install --no-cache-dir -r requirements.txt bandit pip-audit
+          pip install -r requirements.txt bandit pip-audit
 
       - name: Run Bandit SAST
         run: bandit -r app core -ll -x app/tests.py
