@@ -82,7 +82,7 @@ class UserSettings(models.Model):
         related_name='+',
     )
     monthly_budget = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'))
-    theme = models.CharField(max_length=16, choices=THEME_CHOICES, default='light')
+    theme = models.CharField(max_length=16, choices=THEME_CHOICES, default='dark')
     show_monthly_price = models.BooleanField(default=True)
     show_original_price = models.BooleanField(default=True)
     hide_disabled = models.BooleanField(default=False)
@@ -339,28 +339,12 @@ class WishlistItem(models.Model):
 class NotificationConfig(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='notification_config')
     days_before = models.PositiveSmallIntegerField(default=3)
-    email_enabled = models.BooleanField(default=False)
-    smtp_host = models.CharField(max_length=255, blank=True, default='')
-    smtp_port = models.PositiveIntegerField(default=587)
-    smtp_username = models.CharField(max_length=255, blank=True, default='')
-    smtp_password = models.CharField(max_length=255, blank=True, default='')
-    smtp_from_email = models.EmailField(blank=True, default='')
-    discord_enabled = models.BooleanField(default=False)
-    discord_webhook_url = models.URLField(max_length=500, blank=True, default='')
     telegram_enabled = models.BooleanField(default=False)
     telegram_bot_token = models.CharField(max_length=255, blank=True, default='')
     telegram_chat_id = models.CharField(max_length=128, blank=True, default='')
-    gotify_enabled = models.BooleanField(default=False)
-    gotify_url = models.URLField(max_length=500, blank=True, default='')
-    gotify_token = models.CharField(max_length=255, blank=True, default='')
-    pushover_enabled = models.BooleanField(default=False)
-    pushover_user_key = models.CharField(max_length=255, blank=True, default='')
-    pushover_api_token = models.CharField(max_length=255, blank=True, default='')
     ntfy_enabled = models.BooleanField(default=False)
     ntfy_url = models.URLField(max_length=500, blank=True, default='')
     ntfy_topic = models.CharField(max_length=128, blank=True, default='')
-    webhook_enabled = models.BooleanField(default=False)
-    webhook_url = models.URLField(max_length=500, blank=True, default='')
 
 
 class AIRecommendation(models.Model):

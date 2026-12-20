@@ -1,0 +1,91 @@
+{% if user.is_authenticated and update_status %}
+  {% if update_status.update_available %}
+  <div
+    id="update-banner"
+    data-latest-version="{{ update_status.latest_version }}"
+    class="max-w-7xl mx-auto px-4 sm:px-6 pt-3"
+  >
+    <div class="rounded-xl border border-[#0071E3]/30 dark:border-[#0A84FF]/35 bg-[#0071E3]/[0.07] dark:bg-[#0A84FF]/[0.12] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center space-x-3 min-w-0">
+        <span class="relative flex h-2.5 w-2.5 shrink-0">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#0071E3] dark:bg-[#0A84FF] opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#0071E3] dark:bg-[#0A84FF]"></span>
+        </span>
+        <div class="text-xs min-w-0">
+          <span class="font-semibold">MyKeep {{ update_status.latest_version }} is available</span>
+          <span class="text-[#6E6E73] dark:text-[#A1A1A6] font-mono hidden sm:inline"> · Running {{ update_status.current_version }}</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <a
+          href="{{ update_status.release_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mk-btn mk-btn-ghost px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap"
+        >
+          Release Notes
+        </a>
+        <button
+          type="button"
+          onclick="triggerAppUpdate()"
+          class="mk-btn mk-btn-primary inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap"
+        >
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Update Now</span>
+        </button>
+        <button
+          type="button"
+          onclick="dismissUpdateBanner('{{ update_status.latest_version|escapejs }}')"
+          title="Dismiss"
+          aria-label="Dismiss update notification"
+          class="apple-btn w-7 h-7 rounded-full flex items-center justify-center text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-xs"
+        >✕</button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div
+    id="update-modal"
+    data-modal-backdrop
+    data-apply-url="{% url 'settings_apply_update' %}"
+    data-health-url="{% url 'health' %}"
+    data-webhook-configured="{% if update_status.webhook_configured %}1{% else %}0{% endif %}"
+    data-current-version="{{ update_status.current_version }}"
+    class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="w-full max-w-md apple-card p-6 space-y-4">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+        <h3 id="update-modal-title" class="text-sm font-semibold tracking-tight">Updating MyKeep</h3>
+        <button
+          id="update-modal-close"
+          type="button"
+          onclick="closeModal('update-modal')"
+          class="apple-btn w-7 h-7 rounded-full bg-black/[0.05] dark:bg-white/[0.08] flex items-center justify-center text-xs text-[#6E6E73] dark:text-[#A1A1A6]"
+        >✕</button>
+      </div>
+
+      <div id="update-modal-running" class="hidden py-3 flex items-center space-x-3.5">
+        <div class="w-6 h-6 rounded-full border-2 border-[#0071E3] dark:border-[#0A84FF] border-t-transparent animate-spin shrink-0"></div>
+        <div class="text-xs space-y-1">
+          <div id="update-modal-status" class="font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">Pulling latest image and restarting container…</div>
+          <div class="text-[#6E6E73] dark:text-[#A1A1A6]">This page will reload automatically once the new version is ready.</div>
+        </div>
+      </div>
+
+      <div id="update-modal-manual" class="hidden space-y-3 text-xs">
+        <p id="update-modal-manual-msg" class="text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
+          One-click update tunnel is not connected yet. Run this command on your host to update immediately, or enable the built-in Watchtower tunnel in <code class="font-mono text-[#1D1D1F] dark:text-[#F5F5F7]">docker-compose.yml</code>.
+        </p>
+        <div class="p-3 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] border border-black/[0.06] dark:border-white/[0.08] font-mono text-[11px] select-all break-all">
+          docker compose pull &amp;&amp; docker compose up -d
+        </div>
+        <div class="p-3 rounded-xl bg-[#0071E3]/[0.06] dark:bg-[#0A84FF]/[0.10] border border-[#0071E3]/20 dark:border-[#0A84FF]/25 space-y-1">
+          <div class="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Enable 1-click updates</div>
+          <div class="text-[#6E6E73] dark:text-[#A1A1A6]">Set <code class="font-mono">UPDATE_WEBHOOK_URL=http://watchtower:8080/v1/update</code> &amp; <code class="font-mono">UPDATE_WEBHOOK_TOKEN</code> in <code class="font-mono">.env</code>, then run <code class="font-mono">docker compose --profile updater up -d</code>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}

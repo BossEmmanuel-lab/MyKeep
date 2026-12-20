@@ -1,0 +1,361 @@
+html {
+  font-size: 16.5px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 17px;
+  }
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp monochrome + signature blue design tokens */
+:root,
+html.light {
+  color-scheme: light;
+  --bg-canvas: #F5F5F7;
+  --bg-rail: #EFEFF4;
+  --bg-surface: #FFFFFF;
+  --bg-recessed: #F2F2F7;
+  --bg-input: #F2F2F7;
+  --bg-input-focus: #FFFFFF;
+  --text-primary: #1D1D1F;
+  --text-secondary: #525257;
+  --text-muted: #6E6E73;
+  --border-hairline: rgba(0, 0, 0, 0.11);
+  --border-strong: rgba(0, 0, 0, 0.22);
+  --accent: #0071E3;
+  --accent-soft: rgba(0, 113, 227, 0.14);
+  --accent-ink: #FFFFFF;
+  --good: #248A3D;
+  --danger: #FF3B30;
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg-canvas: #09090B;
+  --bg-rail: #111113;
+  --bg-surface: #161618;
+  --bg-recessed: #202024;
+  --bg-input: #1E1E22;
+  --bg-input-focus: #26262B;
+  --text-primary: #F5F5F7;
+  --text-secondary: #B0B0B6;
+  --text-muted: #8E8E93;
+  --border-hairline: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --accent: #0A84FF;
+  --accent-soft: rgba(10, 132, 255, 0.18);
+  --accent-ink: #FFFFFF;
+  --good: #30D158;
+  --danger: #FF453A;
+}
+
+/* Lenis smooth scroll */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  caret-color: var(--accent);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+::selection {
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+/* Scrollbar polish */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* Open-canvas layout: content breathes directly on the canvas instead of inside boxed cards */
+.mk-rail {
+  background-color: var(--bg-rail);
+  border-right: 1px solid var(--border-hairline);
+}
+
+.mk-surface,
+.apple-card {
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Keep solid elevated surfaces only for overlays/modals and standalone auth forms */
+[data-modal-backdrop] .mk-surface,
+[data-modal-backdrop] .apple-card,
+.mk-auth-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.35);
+}
+
+.mk-recessed {
+  background-color: rgba(128, 128, 136, 0.09);
+  border: none;
+  border-radius: 8px;
+}
+
+/* Clean hairline separators between stacked sections on the open canvas */
+main > section.mk-surface,
+main > section.apple-card {
+  padding-left: 0;
+  padding-right: 0;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 2rem;
+  margin-bottom: 2rem;
+}
+
+main > section.mk-surface:last-of-type,
+main > section.apple-card:last-of-type {
+  border-bottom: none;
+}
+
+main > div.grid > section.mk-surface,
+main > div.grid > section.apple-card,
+main > div.grid > div > section.mk-surface,
+main > div.grid > div > section.apple-card {
+  padding-left: 0;
+  padding-right: 0;
+  padding-top: 0.25rem;
+}
+
+.mk-btn,
+.apple-btn {
+  white-space: nowrap;
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.18s ease,
+              border-color 0.18s ease,
+              color 0.18s ease,
+              opacity 0.18s ease;
+}
+
+.mk-btn:active,
+.apple-btn:active {
+  transform: scale(0.97);
+}
+
+/* Override Tailwind CDN Preflight button reset (injected after app.css) */
+button.mk-btn-primary,
+a.mk-btn-primary,
+.mk-btn-primary {
+  background-color: var(--accent) !important;
+  color: #FFFFFF !important;
+  font-weight: 600;
+}
+button.mk-btn-primary:hover,
+a.mk-btn-primary:hover,
+.mk-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+button.mk-btn-ghost,
+a.mk-btn-ghost,
+.mk-btn-ghost {
+  background-color: var(--bg-recessed) !important;
+  border: 1px solid var(--border-hairline) !important;
+  color: var(--text-primary) !important;
+}
+button.mk-btn-ghost:hover,
+a.mk-btn-ghost:hover,
+.mk-btn-ghost:hover {
+  border-color: var(--border-strong) !important;
+}
+
+.mk-btn,
+.apple-btn {
+  color: var(--text-primary);
+}
+
+.mk-dock {
+  background-color: rgba(245, 245, 247, 0.9);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--border-hairline);
+}
+
+html.dark .mk-dock {
+  background-color: rgba(17, 17, 19, 0.9);
+}
+
+/* Unified form controls over @tailwindcss/forms defaults */
+.apple-input,
+.mk-input,
+html.dark input[type="text"],
+html.dark input[type="password"],
+html.dark input[type="email"],
+html.dark input[type="number"],
+html.dark input[type="url"],
+html.dark input[type="date"],
+html.dark input[type="search"],
+html.dark select,
+html.dark textarea,
+html.light input[type="text"],
+html.light input[type="password"],
+html.light input[type="email"],
+html.light input[type="number"],
+html.light input[type="url"],
+html.light input[type="date"],
+html.light input[type="search"],
+html.light select,
+html.light textarea {
+  background-color: var(--bg-input) !important;
+  border: 1px solid var(--border-hairline) !important;
+  border-radius: 10px !important;
+  color: var(--text-primary) !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.apple-input::placeholder,
+.mk-input::placeholder,
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 1;
+}
+
+.apple-input:focus,
+.mk-input:focus,
+html.dark input:focus,
+html.dark select:focus,
+html.dark textarea:focus,
+html.light input:focus,
+html.light select:focus,
+html.light textarea:focus {
+  outline: none !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft) !important;
+  background-color: var(--bg-input-focus) !important;
+}
+
+html.dark select option {
+  background-color: #161618;
+  color: #F5F5F7;
+}
+
+html.dark input[type="checkbox"],
+html.dark input[type="radio"] {
+  background-color: #1E1E22 !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+html.dark input[type="checkbox"]:checked,
+html.dark input[type="radio"]:checked,
+html.light input[type="checkbox"]:checked,
+html.light input[type="radio"]:checked {
+  background-color: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+
+/* Stop browser autofill from flashing white in dark mode */
+html.dark input:-webkit-autofill,
+html.dark input:-webkit-autofill:hover,
+html.dark input:-webkit-autofill:focus,
+html.dark textarea:-webkit-autofill,
+html.dark select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #1E1E22 inset !important;
+  -webkit-text-fill-color: #F5F5F7 !important;
+  caret-color: #0A84FF !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Chart micro-interactions */
+.donut-segment {
+  transition: stroke-width 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+  cursor: pointer;
+}
+.donut-segment:hover {
+  stroke-width: 11.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-btn:active,
+  .apple-btn:active {
+    transform: none;
+  }
+}
+
+/* Directional theme wave transition (left->right to dark, right->left to light) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+@keyframes themeWaveLTR {
+  0% {
+    clip-path: polygon(-25% 0%, 0% 0%, -14% 100%, -25% 100%);
+  }
+  100% {
+    clip-path: polygon(0% 0%, 125% 0%, 114% 100%, 0% 100%);
+  }
+}
+
+@keyframes themeWaveRTL {
+  0% {
+    clip-path: polygon(100% 0%, 125% 0%, 125% 100%, 114% 100%);
+  }
+  100% {
+    clip-path: polygon(-14% 0%, 100% 0%, 100% 100%, -25% 100%);
+  }
+}
+
+html[data-theme-wave="to-dark"]::view-transition-new(root) {
+  animation: themeWaveLTR 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html[data-theme-wave="to-light"]::view-transition-new(root) {
+  animation: themeWaveRTL 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Clean native details/summary accordions without default disclosure triangle */
+details.mk-collapse > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details.mk-collapse > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Fallback wave curtain for browsers without View Transitions API */
+.mk-theme-wave-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  will-change: transform, opacity;
+}

@@ -1,0 +1,32 @@
+<section class="mk-surface mk-stagger overflow-hidden">
+  <div class="px-6 py-4 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between gap-2">
+    <div class="min-w-0">
+      <h2 class="font-display text-sm font-semibold tracking-tight truncate">Wishlist</h2>
+      <p class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] truncate">{{ wishlist_count }} saved goal{{ wishlist_count|pluralize }}</p>
+    </div>
+    <a href="{% url 'wishlist' %}" class="text-xs font-medium text-[#0071E3] dark:text-[#0A84FF] hover:underline whitespace-nowrap shrink-0">View all</a>
+  </div>
+  <div class="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
+    {% for item in wishlist_items|slice:":5" %}
+    <div class="p-4 flex items-center space-x-3.5 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors">
+      {% if item.image_url %}
+      <img src="{{ item.image_url }}" alt="{{ item.name }}" class="w-11 h-11 object-cover rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#202024] shrink-0">
+      {% else %}
+      <div class="w-11 h-11 rounded-lg mk-recessed flex items-center justify-center text-[10px] font-mono text-[#6E6E73] dark:text-[#A1A1A6] shrink-0">ITEM</div>
+      {% endif %}
+      <div class="flex-1 min-w-0">
+        <div class="text-sm font-semibold truncate">{{ item.name }}</div>
+        <div class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] truncate">
+          {% if item.domain %}{{ item.domain }}{% elif item.category %}{{ item.category.name }}{% else %}{{ item.priority_label }}{% endif %}
+        </div>
+      </div>
+      <div class="text-sm font-mono font-semibold tnum whitespace-nowrap shrink-0">{{ item.formatted_price }}</div>
+    </div>
+    {% empty %}
+    <div class="p-6 text-sm text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-between gap-4">
+      <span class="truncate">Your wishlist is empty.</span>
+      <a href="{% url 'wishlist' %}?add=1" class="text-[#0071E3] dark:text-[#0A84FF] font-semibold hover:underline whitespace-nowrap shrink-0">+ Add item</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>

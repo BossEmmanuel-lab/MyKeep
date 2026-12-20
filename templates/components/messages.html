@@ -1,0 +1,13 @@
+{% if messages %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 pt-4 space-y-2">
+  {% for message in messages %}
+  <div class="apple-card px-5 py-3.5 text-sm flex items-center justify-between gap-4">
+    <div class="flex items-center space-x-2.5 min-w-0">
+      <span class="w-2 h-2 rounded-full shrink-0 {% if 'error' in message.tags %}bg-[#FF3B30]{% elif 'warning' in message.tags %}bg-[#FF9F0A]{% else %}bg-[#0071E3] dark:bg-[#0A84FF]{% endif %}"></span>
+      <span class="truncate">{{ message }}</span>
+    </div>
+    <button type="button" onclick="this.parentElement.remove()" class="text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] whitespace-nowrap shrink-0">Dismiss</button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

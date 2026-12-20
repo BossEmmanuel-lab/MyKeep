@@ -1,6 +1,12 @@
-# MyKeep 📦
+<p align="center">
+  <img src="static/img/logo.svg" alt="MyKeep Logo" width="76" height="76">
+</p>
 
-MyKeep is an ultra-lightweight, self-hosted personal subscription and wishlist tracker built with Django and SQLite (WAL mode) designed to run as a single, self-contained container.
+<h1 align="center">MyKeep</h1>
+
+<p align="center">
+  Ultra-lightweight, self-hosted personal subscription &amp; wishlist tracker built with Django and SQLite (WAL mode).
+</p>
 
 ## ✨ Key Features
 

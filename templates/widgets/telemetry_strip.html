@@ -1,0 +1,37 @@
+<section class="mk-surface mk-stagger mb-6 overflow-hidden">
+  <div class="grid grid-cols-1 sm:grid-cols-2 {% if enabled_modules.wishlist %}lg:grid-cols-4{% else %}lg:grid-cols-3{% endif %} divide-y sm:divide-y-0 sm:divide-x divide-black/[0.08] dark:divide-white/[0.08]">
+    <div class="p-5">
+      <div class="text-[11px] font-mono uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1A6] mb-2">Monthly Burn</div>
+      <div class="font-display text-2xl sm:text-3xl font-bold tracking-tight tnum text-[#1D1D1F] dark:text-[#F5F5F7]">{{ formatted_monthly_total }}</div>
+      <div class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] font-mono tnum mt-1.5 truncate">
+        {% if monthly_budget > 0 %}Budget {{ formatted_monthly_budget }} · Left {{ formatted_budget_remaining }}{% else %}Recurring monthly run rate{% endif %}
+      </div>
+    </div>
+
+    <div class="p-5">
+      <div class="text-[11px] font-mono uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1A6] mb-2">Yearly Projection</div>
+      <div class="font-display text-2xl sm:text-3xl font-bold tracking-tight tnum">{{ formatted_yearly_projection }}</div>
+      <div class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] font-mono tnum mt-1.5 truncate">
+        {{ active_count }} active{% if inactive_count %} · {{ inactive_count }} paused{% endif %}
+      </div>
+    </div>
+
+    <div class="p-5">
+      <div class="text-[11px] font-mono uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1A6] mb-2">Due Next 7 Days</div>
+      <div class="font-display text-2xl sm:text-3xl font-bold tracking-tight tnum {% if due_next_7_count > 0 %}text-[#0071E3] dark:text-[#0A84FF]{% endif %}">{{ formatted_due_next_7_days }}</div>
+      <div class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] font-mono tnum mt-1.5 truncate">
+        {{ due_next_7_count }} upcoming renewal{{ due_next_7_count|pluralize }}
+      </div>
+    </div>
+
+    {% if enabled_modules.wishlist %}
+    <div class="p-5">
+      <div class="text-[11px] font-mono uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1A6] mb-2">Wishlist Target</div>
+      <div class="font-display text-2xl sm:text-3xl font-bold tracking-tight tnum">{{ formatted_wishlist_total }}</div>
+      <div class="text-xs text-[#16A34A] dark:text-[#22C55E] font-mono tnum mt-1.5 truncate">
+        {{ wishlist_count }} goal{{ wishlist_count|pluralize }}{% if wishlist_saved_total > 0 %} · Saved {{ formatted_wishlist_saved_total }}{% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>

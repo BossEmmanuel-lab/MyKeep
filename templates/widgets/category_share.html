@@ -1,0 +1,59 @@
+<section class="mk-surface mk-stagger p-6 flex flex-col justify-between">
+  <div class="flex items-center justify-between gap-2 mb-4">
+    <div class="min-w-0">
+      <h2 class="font-display text-sm font-semibold tracking-tight truncate">Category Share</h2>
+      <p class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] truncate">Hover segments to inspect</p>
+    </div>
+    {% if enabled_modules.stats %}
+    <a href="{% url 'stats' %}" class="text-xs font-medium text-[#0071E3] dark:text-[#0A84FF] hover:underline whitespace-nowrap shrink-0">Full Stats</a>
+    {% endif %}
+  </div>
+
+  {% if category_breakdown %}
+  <div class="flex items-center justify-center my-2">
+    <div class="relative w-40 h-40 flex items-center justify-center">
+      <svg viewBox="0 0 100 100" class="w-full h-full -rotate-90 overflow-visible">
+        <circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="9" class="text-black/[0.06] dark:text-white/[0.07]" />
+        {% for cat in category_breakdown %}
+        <circle
+          cx="50" cy="50" r="40"
+          fill="none"
+          stroke="{{ cat.color }}"
+          stroke-width="9"
+          stroke-linecap="round"
+          stroke-dasharray="{{ cat.dash_array }}"
+          stroke-dashoffset="{{ cat.dash_offset }}"
+          class="donut-segment"
+          onmouseenter="setRingReadout('{{ cat.name|escapejs }}', '{{ cat.formatted }}', '{{ cat.share_pct }}%')"
+          onmouseleave="resetRingReadout()"
+        />
+        {% endfor %}
+      </svg>
+      <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-3 pointer-events-none">
+        <span id="ring-center-label" class="text-[10px] font-mono uppercase text-[#6E6E73] dark:text-[#A1A1A6] truncate max-w-[95px]">Monthly</span>
+        <span id="ring-center-val" class="font-mono text-sm font-semibold tnum whitespace-nowrap mt-0.5">{{ formatted_monthly_total }}</span>
+        <span id="ring-center-pct" class="text-[10px] font-mono whitespace-nowrap text-[#0071E3] dark:text-[#0A84FF]">100%</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="space-y-2 mt-3">
+    {% for cat in category_breakdown|slice:":4" %}
+    <div class="flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center space-x-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ cat.color }}"></span>
+        <span class="truncate">{{ cat.name }}</span>
+      </div>
+      <div class="flex items-center space-x-2 font-mono tnum whitespace-nowrap shrink-0">
+        <span class="text-[#6E6E73] dark:text-[#A1A1A6]">{{ cat.share_pct }}%</span>
+        <span class="font-semibold">{{ cat.formatted }}</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="py-12 text-center text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+    Add active subscriptions to see category ring breakdown.
+  </div>
+  {% endif %}
+</section>

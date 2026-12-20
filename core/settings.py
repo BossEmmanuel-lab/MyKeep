@@ -1,11 +1,12 @@
 import os
+import sys
 from pathlib import Path
 from django.db.backends.signals import connection_created
 from django.dispatch import receiver
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Load simple key=value pairs from .env if present
+# Load key=value pairs from .env if present
 env_path = BASE_DIR / '.env'
 if env_path.exists():
     for raw_line in env_path.read_text(encoding='utf-8').splitlines():
@@ -68,7 +69,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'core.wsgi.application'
 
-# Single-file SQLite database stored in ./data/mykeep.db for easy single-folder Docker volume mounting
+# SQLite database lives in ./data/mykeep.db so Docker only needs one volume mount
 DATA_DIR = BASE_DIR / 'data'
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -85,43 +86,14 @@ DATABASES = {
 
 @receiver(connection_created)
 def configure_sqlite_wal(sender, connection, **kwargs):
-    # Enable SQLite WAL journal mode, busy timeout, and ensure new columns exist seamlessly
     if connection.vendor == 'sqlite':
         with connection.cursor() as cursor:
             cursor.execute('PRAGMA journal_mode=WAL;')
             cursor.execute('PRAGMA synchronous=NORMAL;')
             cursor.execute('PRAGMA busy_timeout=5000;')
             cursor.execute('PRAGMA foreign_keys=ON;')
-            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='app_usersettings'")
-            if cursor.fetchone():
-                cursor.execute('PRAGMA table_info(app_usersettings)')
-                existing_cols = {row[1] for row in cursor.fetchall()}
-                extra_cols = [
-                    ('totp_enabled', "BOOLEAN NOT NULL DEFAULT 0"),
-                    ('totp_secret', " VARCHAR(64) NOT NULL DEFAULT ''"),
-                    ('recovery_codes_hashes', "TEXT NOT NULL DEFAULT '[]'"),
-                    ('avatar_url', "VARCHAR(500) NOT NULL DEFAULT ''"),
-                    ('budget_period_days', "SMALLINT UNSIGNED NOT NULL DEFAULT 30"),
-                    ('budget_start_day', "SMALLINT UNSIGNED NOT NULL DEFAULT 1"),
-                ]
-                for col_name, col_def in extra_cols:
-                    if col_name not in existing_cols:
-                        cursor.execute(f"ALTER TABLE app_usersettings ADD COLUMN {col_name} {col_def}")
-            cursor.execute(
-                """
-                CREATE TABLE IF NOT EXISTS app_yearlycostsnapshot (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    recorded_date DATE NOT NULL,
-                    total_monthly DECIMAL NOT NULL DEFAULT 0,
-                    total_yearly DECIMAL NOT NULL DEFAULT 0,
-                    active_count INTEGER UNSIGNED NOT NULL DEFAULT 0,
-                    user_id INTEGER NOT NULL REFERENCES auth_user(id) DEFERRABLE INITIALLY DEFERRED
-                )
-                """
-            )
 
 
-# Zero-dependency in-process memory cache
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
@@ -152,51 +124,119 @@ LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/login/'
 
-# Session, CSRF, Upload, and Logging Security Hardening
+# Cookie, CSRF, upload, and logging defaults
+_secure_cookies_env = os.environ.get('SECURE_COOKIES', '').strip().lower()
+SECURE_COOKIES = (
+    _secure_cookies_env in ('1', 'true', 'yes')
+    if _secure_cookies_env
+    else (not DEBUG)
+)
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
-SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SECURE = SECURE_COOKIES
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
 CSRF_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SAMESITE = 'Lax'
-CSRF_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = SECURE_COOKIES
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 X_FRAME_OPTIONS = 'DENY'
 DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 
 LOG_DIR = BASE_DIR / 'data' / 'logs'
 LOG_DIR.mkdir(parents=True, exist_ok=True)
+LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO').upper()
 
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'formatters': {
-        'security': {
+        'structured': {
             'format': '%(asctime)s [%(levelname)s] %(name)s: %(message)s',
         },
     },
     'handlers': {
         'console': {
             'class': 'logging.StreamHandler',
-            'formatter': 'security',
+            'formatter': 'structured',
+        },
+        'app_file': {
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': LOG_DIR / 'app.log',
+            'maxBytes': 5 * 1024 * 1024,
+            'backupCount': 3,
+            'formatter': 'structured',
         },
         'security_file': {
             'class': 'logging.handlers.RotatingFileHandler',
             'filename': LOG_DIR / 'security.log',
             'maxBytes': 5 * 1024 * 1024,
+            'backupCount': 5,
+            'formatter': 'structured',
+        },
+        'access_file': {
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': LOG_DIR / 'access.log',
+            'maxBytes': 5 * 1024 * 1024,
             'backupCount': 3,
-            'formatter': 'security',
+            'formatter': 'structured',
         },
     },
     'loggers': {
+        'mykeep.app': {
+            'handlers': ['console', 'app_file'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
         'mykeep.security': {
             'handlers': ['console', 'security_file'],
-            'level': 'INFO',
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'mykeep.access': {
+            'handlers': ['console', 'access_file'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'django.request': {
+            'handlers': ['console', 'app_file'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+        'django.security': {
+            'handlers': ['console', 'security_file'],
+            'level': 'WARNING',
             'propagate': False,
         },
     },
 }
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Version and self-update tunnel settings
+APP_VERSION = os.environ.get('APP_VERSION', 'dev')
+_RUNNING_TESTS = 'test' in sys.argv
+UPDATE_CHECK_ENABLED = (
+    os.environ.get('UPDATE_CHECK_ENABLED', 'True').lower() in ('1', 'true', 'yes')
+    and not _RUNNING_TESTS
+)
+UPDATE_CHECK_DEV = os.environ.get('UPDATE_CHECK_DEV', 'False').lower() in ('1', 'true', 'yes')
+UPDATE_CHECK_REPO = os.environ.get('UPDATE_CHECK_REPO', 'BossEmmanuel-lab/MyKeep')
+UPDATE_WEBHOOK_URL = os.environ.get('UPDATE_WEBHOOK_URL', '').strip()
+UPDATE_WEBHOOK_TOKEN = os.environ.get('UPDATE_WEBHOOK_TOKEN', '').strip()
+
+# Comma-separated module keys to disable (e.g. MYKEEP_DISABLED_MODULES=wishlist,calendar)
+DISABLED_MODULES = {
+    m.strip().lower()
+    for m in os.environ.get('MYKEEP_DISABLED_MODULES', '').split(',')
+    if m.strip()
+}

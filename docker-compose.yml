@@ -9,6 +9,16 @@ services:
       DEBUG: ${DEBUG:-False}
       SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
+      SECURE_COOKIES: ${SECURE_COOKIES:-}
+      ENABLE_DAILY_SCHEDULER: ${ENABLE_DAILY_SCHEDULER:-true}
+      UPDATE_CHECK_ENABLED: ${UPDATE_CHECK_ENABLED:-True}
+      UPDATE_CHECK_REPO: ${UPDATE_CHECK_REPO:-BossEmmanuel-lab/MyKeep}
+      UPDATE_WEBHOOK_URL: ${UPDATE_WEBHOOK_URL:-}
+      UPDATE_WEBHOOK_TOKEN: ${UPDATE_WEBHOOK_TOKEN:-}
+      MYKEEP_DISABLED_MODULES: ${MYKEEP_DISABLED_MODULES:-}
+    labels:
+      - "com.centurylinklabs.watchtower.scope=mykeep"
     volumes:
       - ./data:/app/data
       - ./media:/app/media
@@ -18,3 +28,20 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # Optional 1-click updater sidecar: run `docker compose --profile updater up -d`
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: mykeep-updater
+    profiles: ["updater"]
+    restart: unless-stopped
+    environment:
+      WATCHTOWER_HTTP_API_UPDATE: "true"
+      WATCHTOWER_HTTP_API_TOKEN: ${UPDATE_WEBHOOK_TOKEN:-change-me-updater-token}
+      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "false"
+      WATCHTOWER_SCOPE: mykeep
+      WATCHTOWER_CLEANUP: "true"
+    labels:
+      - "com.centurylinklabs.watchtower.scope=mykeep"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

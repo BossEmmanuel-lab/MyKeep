@@ -1,0 +1,22 @@
+{% if upcoming_cancellations %}
+<section class="mk-surface mk-stagger mb-6 overflow-hidden">
+  <div class="px-6 py-4 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between gap-2">
+    <h2 class="font-display text-sm font-semibold tracking-tight truncate">Upcoming Cancellation Reminders</h2>
+    <span class="text-xs font-mono text-[#6E6E73] dark:text-[#A1A1A6] whitespace-nowrap shrink-0">Cancel before renewal</span>
+  </div>
+  <div class="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
+    {% for sub in upcoming_cancellations %}
+    <div class="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+      <div class="flex items-center space-x-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg mk-recessed flex items-center justify-center text-xs font-mono shrink-0">{{ sub.initials }}</div>
+        <div class="min-w-0 truncate">
+          <span class="font-medium">{{ sub.name }}</span>
+          <span class="text-xs font-mono text-[#0071E3] dark:text-[#0A84FF] ml-2 whitespace-nowrap">Cancel by {{ sub.cancellation_date|date:"M d, Y" }}</span>
+        </div>
+      </div>
+      <span class="font-mono tnum font-semibold whitespace-nowrap shrink-0">{{ sub.formatted_price }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

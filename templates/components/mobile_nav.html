@@ -1,0 +1,56 @@
+<nav aria-label="Mobile" class="md:hidden fixed bottom-0 inset-x-0 mk-dock h-16 flex items-stretch text-[11px] z-40">
+  {% for item in mobile_nav_primary %}
+  <a href="{% url item.url_name %}" class="flex-1 flex flex-col items-center justify-center space-y-1 whitespace-nowrap {% if active_nav == item.key %}font-semibold text-[#0071E3] dark:text-[#0A84FF]{% else %}text-[#6E6E73] dark:text-[#A1A1A6]{% endif %}">
+    {% include "components/nav_icon.html" with name=item.icon class="w-[18px] h-[18px] shrink-0" %}
+    <span>{{ item.mobile_label }}</span>
+  </a>
+  {% endfor %}
+
+  {% if mobile_nav_overflow %}
+  <button
+    type="button"
+    onclick="openModal('mobile-more-sheet')"
+    aria-label="More menu"
+    class="flex-1 flex flex-col items-center justify-center space-y-1 whitespace-nowrap {% if mobile_more_active %}font-semibold text-[#0071E3] dark:text-[#0A84FF]{% else %}text-[#6E6E73] dark:text-[#A1A1A6]{% endif %}"
+  >
+    <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg>
+    <span>More</span>
+  </button>
+  {% endif %}
+</nav>
+
+{% if mobile_nav_overflow %}
+<div
+  id="mobile-more-sheet"
+  data-modal-backdrop
+  class="md:hidden hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-end"
+  onclick="if (event.target === this) closeModal('mobile-more-sheet')"
+>
+  <div class="w-full mk-surface p-5 pb-8 rounded-b-none rounded-t-2xl space-y-3">
+    <div class="flex items-center justify-between pb-2 border-b border-black/[0.08] dark:border-white/[0.08]">
+      <span class="font-display text-sm font-semibold">More</span>
+      <button type="button" onclick="closeModal('mobile-more-sheet')" class="mk-btn mk-btn-ghost w-8 h-8 rounded-full flex items-center justify-center text-xs">✕</button>
+    </div>
+
+    <div class="space-y-1">
+      {% for item in mobile_nav_overflow %}
+      <a
+        href="{% url item.url_name %}"
+        class="flex items-center space-x-3 px-3 py-3 rounded-xl text-sm font-medium transition-colors {% if active_nav == item.key %}bg-[#0071E3]/12 dark:bg-[#0A84FF]/18 text-[#0071E3] dark:text-[#0A84FF] font-semibold{% else %}hover:bg-black/[0.04] dark:hover:bg-white/[0.05]{% endif %}"
+      >
+        {% include "components/nav_icon.html" with name=item.icon class="w-5 h-5 shrink-0" %}
+        <span>{{ item.label }}</span>
+      </a>
+      {% endfor %}
+    </div>
+
+    <div class="pt-2 border-t border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+      <span class="font-mono">{{ user.username }} · {{ main_currency.code|default:"USD" }}</span>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="text-[#FF3B30] dark:text-[#FF453A] font-semibold">Sign out</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}

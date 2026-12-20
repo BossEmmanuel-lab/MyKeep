@@ -7,7 +7,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from .models import Currency, Subscription, WishlistItem
-from .services import bootstrap_user_defaults, compute_dashboard_metrics, convert_amount, is_safe_public_url
+from .services import bootstrap_user_defaults, compute_dashboard_metrics, is_safe_public_url
 
 
 class MyKeepCoreTests(TestCase):
@@ -151,7 +151,7 @@ class MyKeepCoreTests(TestCase):
         self.assertTrue(cloned.inactive)
 
     def test_totp_2fa_enrollment_login_and_recovery_codes(self):
-        from .security import get_current_totp_code
+        from .totp import get_current_totp_code
 
         # Visit settings to initialize pending TOTP secret
         resp = self.client.get(reverse('settings'))
@@ -199,7 +199,8 @@ class MyKeepCoreTests(TestCase):
         self.assertEqual(reuse_resp.status_code, 200)
 
     def test_input_sanitization_and_rate_limiting(self):
-        from .security import check_rate_limit, reset_rate_limit, sanitize_text, sanitize_url
+        from .ratelimit import check_rate_limit, reset_rate_limit
+        from .validators import sanitize_text, sanitize_url
         from django.core.exceptions import ValidationError
 
         # HTML tags and control characters are stripped
@@ -221,4 +222,242 @@ class MyKeepCoreTests(TestCase):
     def test_health_endpoint(self):
         resp = self.client.get(reverse('health'))
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {'status': 'ok', 'app': 'MyKeep'})
+        data = resp.json()
+        self.assertEqual(data['status'], 'ok')
+        self.assertEqual(data['app'], 'MyKeep')
+        self.assertIn('version', data)
+        self.assertIn('X-RateLimit-Limit', resp)
+        self.assertIn('X-RateLimit-Remaining', resp)
+        self.assertIn('X-Request-ID', resp)
+
+    def test_default_theme_is_dark(self):
+        self.assertEqual(self.settings.theme, 'dark')
+        resp = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'class="dark"')
+
+    def test_first_run_redirects_to_signup_and_clean_auth_form(self):
+        User.objects.all().delete()
+        anon = Client()
+
+        root_resp = anon.get('/')
+        self.assertRedirects(root_resp, reverse('register'))
+
+        login_resp = anon.get(reverse('login'))
+        self.assertRedirects(login_resp, reverse('register'))
+
+        reg_page = anon.get(reverse('register'))
+        self.assertEqual(reg_page.status_code, 200)
+        self.assertContains(reg_page, 'class="dark"')
+        self.assertContains(reg_page, 'data-password-toggle')
+        self.assertContains(reg_page, 'name="confirm_password"')
+        self.assertNotContains(reg_page, 'name="email"')
+        self.assertNotContains(reg_page, 'name="main_currency"')
+
+        # Mismatched confirm password is rejected
+        mismatch_resp = anon.post(reverse('register'), {
+            'username': 'firstadmin',
+            'password': 'StrongPassword!2026',
+            'confirm_password': 'DifferentPassword!2026',
+        })
+        self.assertEqual(mismatch_resp.status_code, 200)
+        self.assertContains(mismatch_resp, 'Passwords do not match.')
+        self.assertFalse(User.objects.filter(username='firstadmin').exists())
+
+        # Register first user without email or currency
+        post_resp = anon.post(reverse('register'), {
+            'username': 'firstadmin',
+            'password': 'StrongPassword!2026',
+            'confirm_password': 'StrongPassword!2026',
+        })
+        self.assertRedirects(post_resp, reverse('dashboard'))
+        created = User.objects.get(username='firstadmin')
+        self.assertEqual(created.email, '')
+        self.assertTrue(created.is_superuser)
+        self.assertEqual(created.settings.theme, 'dark')
+        self.assertEqual(created.settings.main_currency.code, 'USD')
+
+    def test_logout_requires_post(self):
+        get_resp = self.client.get(reverse('logout'))
+        self.assertEqual(get_resp.status_code, 405)
+        post_resp = self.client.post(reverse('logout'))
+        self.assertEqual(post_resp.status_code, 302)
+
+    def test_endpoint_rate_limiting_and_headers(self):
+        from django.core.cache import cache
+        from unittest.mock import patch
+
+        cache.clear()
+        with patch.dict('os.environ', {'RATELIMIT_API_LIMIT': '2'}):
+            r1 = self.client.get(reverse('api_summary'))
+            r2 = self.client.get(reverse('api_summary'))
+            r3 = self.client.get(reverse('api_summary'))
+            self.assertEqual(r1.status_code, 200)
+            self.assertEqual(r2.status_code, 200)
+            self.assertEqual(r3.status_code, 429)
+            self.assertIn('Retry-After', r3)
+            self.assertEqual(r3['X-RateLimit-Remaining'], '0')
+        cache.clear()
+
+    def test_csv_and_ical_sanitization_and_ssrf_host(self):
+        from .validators import is_safe_public_host, sanitize_csv_cell, sanitize_ical_text
+
+        self.assertEqual(sanitize_csv_cell('=CMD()'), "'=CMD()")
+        self.assertEqual(sanitize_csv_cell('+1+1'), "'+1+1")
+        self.assertEqual(sanitize_csv_cell('Netflix'), 'Netflix')
+
+        ical_clean = sanitize_ical_text('Netflix;\nINJECTED:VALUE')
+        self.assertNotIn('\n', ical_clean)
+        self.assertIn('\\;', ical_clean)
+
+        self.assertFalse(is_safe_public_host('127.0.0.1', 587))
+        self.assertFalse(is_safe_public_host('localhost', 587))
+
+    def test_static_assets_and_security_headers(self):
+        for asset in (
+            '/static/css/fonts.css',
+            '/static/css/tailwind.min.css',
+            '/static/css/app.css',
+            '/static/js/vendor/gsap.min.js',
+            '/static/js/vendor/lenis.min.js',
+            '/static/js/app.js',
+            '/static/js/sw.js',
+            '/static/img/logo.svg',
+            '/static/img/favicon-32x32.png',
+            '/static/img/apple-touch-icon.png',
+            '/static/img/icon-192.png',
+            '/static/img/icon-512.png',
+        ):
+            resp = self.client.get(asset)
+            self.assertEqual(resp.status_code, 200, f'Missing static asset: {asset}')
+
+        manifest_resp = self.client.get(reverse('pwa_manifest'))
+        self.assertEqual(manifest_resp.status_code, 200)
+        self.assertIn('application/manifest+json', manifest_resp['Content-Type'])
+        manifest = manifest_resp.json()
+        self.assertEqual(manifest['display'], 'standalone')
+        self.assertEqual(manifest['start_url'], '/')
+        icon_sizes = {icon['sizes'] for icon in manifest['icons']}
+        self.assertTrue({'192x192', '512x512'}.issubset(icon_sizes))
+
+        sw_resp = self.client.get(reverse('pwa_service_worker'))
+        self.assertEqual(sw_resp.status_code, 200)
+        self.assertIn('javascript', sw_resp['Content-Type'])
+        self.assertEqual(sw_resp['Service-Worker-Allowed'], '/')
+
+        dash_resp = self.client.get(reverse('dashboard'))
+        self.assertContains(dash_resp, 'img/logo.svg')
+        self.assertContains(dash_resp, 'rel="icon"')
+        self.assertEqual(dash_resp['Cross-Origin-Opener-Policy'], 'same-origin')
+        self.assertEqual(dash_resp['Cross-Origin-Resource-Policy'], 'same-origin')
+        self.assertIn("default-src 'self'", dash_resp['Content-Security-Policy'])
+
+    def test_calendar_projects_future_recurring_months(self):
+        usd = Currency.objects.get(user=self.user, code='USD')
+        Subscription.objects.create(
+            user=self.user,
+            name='Monthly Cloud',
+            price=Decimal('12.00'),
+            currency=usd,
+            cycle=Subscription.CYCLE_MONTHLY,
+            frequency=1,
+            next_payment=date(2026, 1, 15),
+        )
+        # Browsing 2 months ahead should still project the monthly renewal
+        resp = self.client.get(reverse('calendar') + '?year=2026&month=3')
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Monthly Cloud')
+
+    def test_feature_module_registry_and_pluggable_notifications(self):
+        from django.test import override_settings
+        from .modules import get_enabled_modules_map, is_module_enabled
+        from .services.notifications import dispatch_notification, register_channel, unregister_channel
+
+        with override_settings(DISABLED_MODULES={'wishlist', 'dashboard'}):
+            # Core modules stay enabled; optional modules disable cleanly
+            self.assertTrue(is_module_enabled('dashboard'))
+            self.assertFalse(is_module_enabled('wishlist'))
+            self.assertNotIn('wishlist', get_enabled_modules_map())
+
+            dash = self.client.get(reverse('dashboard'))
+            self.assertEqual(dash.status_code, 200)
+            self.assertNotContains(dash, 'Wishlist Target')
+
+        # Registering and unregistering a custom notification channel
+        called = []
+
+        @register_channel('custom_test_sink')
+        def _sink(user, cfg, title, message):
+            called.append((user.username, title, message))
+            return True
+
+        try:
+            sent = dispatch_notification(self.user, 'Ping', 'Hello modular world')
+            self.assertIn('custom_test_sink', sent)
+            self.assertEqual(called, [('alex', 'Ping', 'Hello modular world')])
+        finally:
+            unregister_channel('custom_test_sink')
+
+    def test_update_semver_check_and_one_click_tunnel(self):
+        import json
+        from unittest.mock import MagicMock, patch
+        from django.core.cache import cache
+        from django.test import override_settings
+        from .services.updates import is_newer_version
+
+        self.assertTrue(is_newer_version('1.0.0', 'v1.0.1'))
+        self.assertTrue(is_newer_version('v1.0.0-rc.1', 'v1.0.0'))
+        self.assertFalse(is_newer_version('v1.2.0', 'v1.2.0'))
+        self.assertFalse(is_newer_version('v1.2.0', 'v1.2.0-rc.1'))
+
+        health = self.client.get(reverse('health'))
+        self.assertEqual(health.status_code, 200)
+        self.assertIn('version', health.json())
+
+        cache.clear()
+        mock_release = MagicMock()
+        mock_release.__enter__.return_value.read.return_value = json.dumps({
+            'tag_name': 'v2.0.0',
+            'name': 'MyKeep v2.0.0',
+            'html_url': 'https://github.com/BossEmmanuel-lab/MyKeep/releases/tag/v2.0.0',
+            'published_at': '2026-12-19T00:00:00Z',
+        }).encode('utf-8')
+
+        with override_settings(APP_VERSION='1.0.0', UPDATE_CHECK_ENABLED=True):
+            with patch('urllib.request.urlopen', return_value=mock_release):
+                resp = self.client.post(
+                    reverse('settings_check_update'),
+                    HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+                )
+                self.assertEqual(resp.status_code, 200)
+                data = resp.json()
+                self.assertTrue(data['update_available'])
+                self.assertEqual(data['latest_version'], 'v2.0.0')
+
+        # Without webhook configured, apply returns 400
+        with override_settings(UPDATE_WEBHOOK_URL=''):
+            resp = self.client.post(
+                reverse('settings_apply_update'),
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+            self.assertEqual(resp.status_code, 400)
+            self.assertFalse(resp.json()['ok'])
+
+        # With webhook configured, apply POSTs to tunnel with Bearer token
+        mock_webhook = MagicMock()
+        mock_webhook.__enter__.return_value.status = 200
+        with override_settings(
+            UPDATE_WEBHOOK_URL='http://watchtower:8080/v1/update',
+            UPDATE_WEBHOOK_TOKEN='secret-token',
+        ):
+            with patch('urllib.request.urlopen', return_value=mock_webhook) as mocked_open:
+                resp = self.client.post(
+                    reverse('settings_apply_update'),
+                    HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+                )
+                self.assertEqual(resp.status_code, 200)
+                self.assertTrue(resp.json()['ok'])
+                req_obj = mocked_open.call_args[0][0]
+                self.assertEqual(req_obj.full_url, 'http://watchtower:8080/v1/update')
+                self.assertEqual(req_obj.headers.get('Authorization'), 'Bearer secret-token')
+        cache.clear()

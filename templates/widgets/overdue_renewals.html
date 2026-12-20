@@ -1,0 +1,38 @@
+{% if overdue_renewals %}
+<section class="mk-surface mk-stagger mb-6 overflow-hidden">
+  <div class="px-6 py-4 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between gap-2">
+    <div class="flex items-center space-x-2 min-w-0">
+      <span class="w-2 h-2 rounded-full bg-[#0071E3] dark:bg-[#0A84FF] shrink-0"></span>
+      <h2 class="font-display text-sm font-semibold tracking-tight truncate">Manual Renewals Due</h2>
+    </div>
+    <span class="text-xs font-mono text-[#0071E3] dark:text-[#0A84FF] whitespace-nowrap shrink-0">Action required</span>
+  </div>
+  <div class="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
+    {% for sub in overdue_renewals %}
+    <div class="px-6 py-4 flex items-center justify-between gap-4 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors">
+      <div class="flex items-center space-x-3.5 min-w-0">
+        {% if sub.logo_url %}
+        <img src="{{ sub.logo_url }}" alt="{{ sub.name }}" class="w-10 h-10 object-contain rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#202024] p-1 shrink-0">
+        {% else %}
+        <div class="w-10 h-10 rounded-lg mk-recessed flex items-center justify-center text-xs font-semibold font-mono shrink-0">{{ sub.initials }}</div>
+        {% endif %}
+        <div class="min-w-0">
+          <div class="text-sm font-semibold truncate">{{ sub.name }}</div>
+          <div class="text-xs font-mono text-[#6E6E73] dark:text-[#A1A1A6] truncate">Due {{ sub.next_payment|date:"M d, Y" }} · {{ sub.cycle_label }}</div>
+        </div>
+      </div>
+      <div class="flex items-center space-x-4 text-sm shrink-0">
+        <span class="font-mono tnum font-semibold whitespace-nowrap">{{ sub.formatted_price }}</span>
+        {% if enabled_modules.subscriptions %}
+        <form method="post" action="{% url 'subscription_renew' sub.id %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'dashboard' %}">
+          <button type="submit" class="mk-btn mk-btn-primary px-3.5 py-1.5 rounded-lg text-xs">Mark Paid</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

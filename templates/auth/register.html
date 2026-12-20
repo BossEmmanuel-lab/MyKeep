@@ -1,56 +1,55 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Create Account · MyKeep{% endblock %}
-{% block content %}
-<div class="max-w-sm mx-auto mt-12 apple-card p-7 animate-spring-in">
-  <div class="flex items-center justify-between mb-6">
-    <div class="flex items-center space-x-2.5">
-      <div class="w-8 h-8 rounded-xl bg-[#0071E3] dark:bg-[#0A84FF] text-white flex items-center justify-center shadow-sm">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 21V9"/></svg>
-      </div>
-      <h1 class="text-lg font-semibold tracking-tight">Create Account</h1>
+{% block unauthenticated_content %}
+<div class="max-w-sm mx-auto mt-14 mk-auth-card p-7 mk-stagger">
+  <div class="flex items-center space-x-3 mb-5">
+    <img src="{% static 'img/logo.svg' %}" alt="MyKeep" class="w-9 h-9 rounded-lg shrink-0">
+    <div>
+      <h1 class="font-display text-lg font-semibold tracking-tight leading-tight">Create Account</h1>
+      <p class="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">Set up your private MyKeep instance</p>
     </div>
-    <button type="button" onclick="toggleTheme()" class="apple-btn px-2.5 py-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-xs text-[#6E6E73] dark:text-[#A1A1A6]">Theme</button>
   </div>
 
+  {% if is_first_run %}
+  <div class="mb-4 p-3.5 rounded-lg bg-[#0071E3]/10 dark:bg-[#0A84FF]/15 border border-[#0071E3]/25 dark:border-[#0A84FF]/30 text-[#1D1D1F] dark:text-[#F5F5F7] text-xs font-medium">
+    First-time setup — create your admin account to get started. You can customize currency and preferences in Settings.
+  </div>
+  {% endif %}
+
   {% if error %}
-  <div class="mb-4 p-3.5 rounded-xl bg-[#FF3B30]/10 text-[#FF3B30] dark:text-[#FF453A] text-xs font-medium">
+  <div class="mb-4 p-3.5 rounded-lg bg-[#EF4444]/10 border border-[#EF4444]/25 text-[#DC2626] dark:text-[#EF4444] text-xs font-medium">
     {{ error }}
   </div>
   {% endif %}
 
-  <form method="post" class="space-y-4">
+  <form method="post" class="space-y-4" data-confirm-password-form>
     {% csrf_token %}
     <div>
       <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Username</label>
-      <input type="text" name="username" required autofocus class="apple-input w-full h-10 px-3.5 text-sm">
-    </div>
-    <div>
-      <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Email (optional)</label>
-      <input type="email" name="email" class="apple-input w-full h-10 px-3.5 text-sm">
+      <input type="text" name="username" required autofocus autocomplete="username" placeholder="Choose a username" class="mk-input w-full h-10 px-3.5 text-sm">
     </div>
     <div>
       <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Password</label>
-      <input type="password" name="password" required class="apple-input w-full h-10 px-3.5 text-sm">
+      {% include "components/password_input.html" with name="password" id="reg-password" required=True autocomplete="new-password" placeholder="Create a strong password" %}
     </div>
     <div>
-      <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Main Currency</label>
-      <select name="main_currency" class="apple-input w-full h-10 px-3 text-sm">
-        <option value="USD">USD ($)</option>
-        <option value="EUR">EUR (€)</option>
-        <option value="GBP">GBP (£)</option>
-        <option value="CAD">CAD (CA$)</option>
-        <option value="JPY">JPY (¥)</option>
-        <option value="NGN">NGN (₦)</option>
-      </select>
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6]">Confirm Password</label>
+        <span id="password-match-status" class="text-[11px] font-medium whitespace-nowrap hidden" aria-live="polite"></span>
+      </div>
+      {% include "components/password_input.html" with name="confirm_password" id="reg-confirm-password" required=True autocomplete="new-password" placeholder="Re-enter your password" %}
     </div>
-    <button type="submit" class="apple-btn w-full h-10 bg-[#0071E3] dark:bg-[#0A84FF] text-white text-sm font-medium rounded-full shadow-sm hover:opacity-95">
-      Create Account
+    <button type="submit" id="reg-submit-btn" class="mk-btn mk-btn-primary w-full h-10 rounded-lg text-sm">
+      {% if is_first_run %}Create Admin Account{% else %}Create Account{% endif %}
     </button>
   </form>
 
-  <div class="mt-6 pt-4 border-t border-black/[0.06] dark:border-white/[0.08] text-xs text-[#6E6E73] dark:text-[#A1A1A6] flex justify-between">
-    <span>Already registered?</span>
-    <a href="{% url 'login' %}" class="text-[#0071E3] dark:text-[#0A84FF] font-medium hover:underline">Sign in</a>
+  {% if not is_first_run %}
+  <div class="mt-6 pt-4 border-t border-black/[0.08] dark:border-white/[0.08] text-xs text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-between gap-2">
+    <span>Already have an account?</span>
+    <a href="{% url 'login' %}" class="text-[#0071E3] dark:text-[#0A84FF] font-semibold hover:underline">Sign in</a>
   </div>
+  {% endif %}
 </div>
 {% endblock %}

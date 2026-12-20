@@ -4,6 +4,20 @@ __pycache__/
 *$py.class
 *.so
 .Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Testing & Linters
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.mypy_cache/
+.ruff_cache/
+.agents/
 
 # Virtual Environment
 venv/
@@ -13,31 +27,39 @@ ENV/
 
 # Environment and secrets
 .env
+.env.*
+!.env.example
 *.env.local
 
-# Database and SQLite
+# Database, SQLite, and Logs
 *.sqlite3
+*.sqlite3-journal
 *.db
+*.db-journal
 *.db-shm
 *.db-wal
-data/*.db
-data/*.db-shm
-data/*.db-wal
-data/logs/
+data/
+*.log
+logs/
+k6/
 
 # Media and User Uploads
 media/
 data/media/
 
-# Static and node
+# Django Static & Node
+staticfiles/
 node_modules/
 
 # OS specific
 .DS_Store
+.AppleDouble
+.LSOverride
 Thumbs.db
 
-# IDE
+# IDE & Editors
 .idea/
 .vscode/
 *.swp
 *.swo
+*~

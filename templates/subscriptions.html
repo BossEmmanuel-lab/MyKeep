@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Subscriptions · MyKeep{% endblock %}
 {% block header_action %}
-<button type="button" onclick="openSubscriptionModal()" class="apple-btn inline-flex items-center space-x-1.5 bg-[#0071E3] dark:bg-[#0A84FF] text-white px-4 py-1.5 rounded-full text-xs font-medium shadow-sm hover:opacity-95">
-  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+<button type="button" onclick="openSubscriptionModal()" class="apple-btn inline-flex items-center space-x-1.5 mk-btn-primary h-8 px-3.5 rounded-lg text-xs font-medium shadow-sm hover:opacity-95 whitespace-nowrap shrink-0">
+  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
   <span>New Subscription</span>
 </button>
 {% endblock %}
 {% block content %}
 
-<section class="apple-card p-4 mb-6 animate-spring-in stagger-1">
+<section class="apple-card p-4 mb-6">
   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
     <form method="get" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 flex-1">
       <input type="text" name="q" value="{{ filter_q }}" placeholder="Search subscriptions..." class="apple-input h-10 px-3.5 text-sm">
@@ -39,7 +39,7 @@
         <option value="name" {% if filter_sort == 'name' %}selected{% endif %}>Sort: Name</option>
       </select>
     </form>
-    <div class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] tnum whitespace-nowrap px-2">
+    <div class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] tnum whitespace-nowrap px-2 shrink-0">
       <strong class="text-[#1D1D1F] dark:text-[#F5F5F7]">{{ active_count }}</strong> active · <strong class="text-[#1D1D1F] dark:text-[#F5F5F7]">{{ formatted_monthly_total }}</strong>/mo · {{ formatted_yearly_projection }}/yr
     </div>
   </div>
@@ -49,9 +49,13 @@
   {% csrf_token %}
 </form>
 
-<section class="apple-card overflow-hidden animate-spring-in stagger-2">
-  <div class="px-5 py-3 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between text-xs">
-    <div class="flex items-center space-x-2.5">
+<section class="apple-card overflow-hidden">
+  <div class="px-5 py-3 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 text-xs">
+    <div class="flex items-center space-x-2.5 shrink-0">
+      <label class="md:hidden inline-flex items-center space-x-1.5 text-[#6E6E73] dark:text-[#A1A1A6] pr-1">
+        <input type="checkbox" onclick="document.querySelectorAll('.sub-row-check-mobile').forEach(c => c.checked = this.checked)" class="rounded-md border-black/20 dark:border-white/20 text-[#0071E3] dark:text-[#0A84FF]">
+        <span>All</span>
+      </label>
       <select name="bulk_action" form="bulk-subs-form" class="apple-input h-8 px-3 text-xs rounded-lg">
         <option value="">Bulk Action...</option>
         <option value="pause">Pause Selected</option>
@@ -60,49 +64,153 @@
         <option value="disable_auto_renew">Set Manual Renewal</option>
         <option value="delete">Delete Selected</option>
       </select>
-      <button type="submit" form="bulk-subs-form" class="apple-btn h-8 px-3.5 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] font-medium hover:bg-black/[0.09] dark:hover:bg-white/[0.12]">Apply</button>
+      <button type="submit" form="bulk-subs-form" class="apple-btn h-8 px-3.5 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] font-medium hover:bg-black/[0.09] dark:hover:bg-white/[0.12] whitespace-nowrap">Apply</button>
     </div>
-    <span class="text-[#6E6E73] dark:text-[#A1A1A6] tnum">{{ subscriptions|length }} shown</span>
+    <span class="text-[#6E6E73] dark:text-[#A1A1A6] tnum whitespace-nowrap shrink-0">{{ subscriptions|length }} shown</span>
   </div>
 
-  <div class="overflow-x-auto">
+  <!-- Mobile Card List View -->
+  <div class="md:hidden divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+    {% for sub in subscriptions %}
+    <div class="p-4 space-y-3 {% if sub.inactive %}opacity-50{% endif %}">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start space-x-3 min-w-0">
+          <input type="checkbox" name="selected_ids" value="{{ sub.id }}" form="bulk-subs-form" class="sub-row-check-mobile mt-1 rounded-md border-black/20 dark:border-white/20 text-[#0071E3] dark:text-[#0A84FF] shrink-0">
+          {% if sub.logo_url %}
+          <img src="{{ sub.logo_url }}" alt="{{ sub.name }}" class="w-10 h-10 object-contain rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#202024] p-1 shrink-0">
+          {% else %}
+          <div class="w-10 h-10 rounded-xl bg-[#F2F2F7] dark:bg-[#202024] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-center text-xs font-semibold font-mono shrink-0">{{ sub.initials }}</div>
+          {% endif %}
+          <div class="min-w-0">
+            <div class="font-semibold text-sm truncate">
+              {% if sub.url %}
+              <a href="{{ sub.url }}" target="_blank" rel="noopener noreferrer" class="hover:text-[#0071E3] dark:hover:text-[#0A84FF]">{{ sub.name }}</a>
+              {% else %}
+              {{ sub.name }}
+              {% endif %}
+            </div>
+            <div class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] truncate">
+              {% if sub.inactive %}Paused{% elif not sub.auto_renew %}Manual renewal{% else %}Auto-renew{% endif %}
+              {% if sub.payer %} · {{ sub.payer.name }}{% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="text-right tnum shrink-0">
+          <div class="font-semibold text-sm">{{ sub.formatted_price }}</div>
+          {% if sub.is_different_currency and user_settings.show_original_price %}
+          <div class="text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">{{ sub.formatted_converted_price }}</div>
+          {% elif user_settings.show_monthly_price and sub.cycle != 3 %}
+          <div class="text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">{{ sub.formatted_monthly_equivalent }}/mo</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="px-3 py-2 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.06]">
+          <div class="text-[10px] uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1A6]">Next Payment</div>
+          <div class="font-medium tnum mt-0.5">{{ sub.next_payment|date:"M d, Y" }}</div>
+        </div>
+        <div class="px-3 py-2 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.06]">
+          <div class="text-[10px] uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1A6]">Cycle</div>
+          <div class="font-medium mt-0.5 truncate">{{ sub.cycle_label }}</div>
+        </div>
+        <div class="px-3 py-2 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.06]">
+          <div class="text-[10px] uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1A6]">Category</div>
+          <div class="font-medium mt-0.5 truncate">{{ sub.category.name|default:"—" }}</div>
+        </div>
+        <div class="px-3 py-2 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.06]">
+          <div class="text-[10px] uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1A6]">Method</div>
+          <div class="font-medium mt-0.5 truncate">{{ sub.payment_method.name|default:"—" }}</div>
+        </div>
+      </div>
+
+      {% if sub.cancellation_date %}
+      <div class="text-[11px] text-[#FF9500] font-medium">Cancel by {{ sub.cancellation_date|date:"M d, Y" }}</div>
+      {% endif %}
+
+      <div class="grid grid-cols-4 gap-2 pt-1 text-xs">
+        <form method="post" action="{% url 'subscription_renew' sub.id %}">
+          {% csrf_token %}
+          <button type="submit" class="apple-btn w-full h-9 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] font-medium">Renew</button>
+        </form>
+        <button
+          type="button"
+          onclick="editSubscription(this)"
+          data-id="{{ sub.id }}"
+          data-name="{{ sub.name|escapejs }}"
+          data-price="{{ sub.price }}"
+          data-currency="{{ sub.currency_id|default:'' }}"
+          data-cycle="{{ sub.cycle }}"
+          data-frequency="{{ sub.frequency }}"
+          data-next-payment="{{ sub.next_payment|date:'Y-m-d' }}"
+          data-cancellation-date="{{ sub.cancellation_date|date:'Y-m-d'|default:'' }}"
+          data-category="{{ sub.category_id|default:'' }}"
+          data-payer="{{ sub.payer_id|default:'' }}"
+          data-payment-method="{{ sub.payment_method_id|default:'' }}"
+          data-logo-url="{{ sub.logo_url|escapejs }}"
+          data-url="{{ sub.url|escapejs }}"
+          data-notes="{{ sub.notes|escapejs }}"
+          data-auto-renew="{{ sub.auto_renew|yesno:'true,false' }}"
+          data-inactive="{{ sub.inactive|yesno:'true,false' }}"
+          data-notify="{{ sub.notify|yesno:'true,false' }}"
+          class="apple-btn w-full h-9 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] font-medium">Edit</button>
+        <form method="post" action="{% url 'subscription_clone' sub.id %}">
+          {% csrf_token %}
+          <button type="submit" class="apple-btn w-full h-9 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] font-medium">Clone</button>
+        </form>
+        <form method="post" action="{% url 'subscription_delete' sub.id %}" onsubmit="return confirm('Delete {{ sub.name|escapejs }}?');">
+          {% csrf_token %}
+          <button type="submit" class="apple-btn w-full h-9 rounded-xl text-[#FF3B30] dark:text-[#FF453A] bg-[#FF3B30]/10 font-medium">Delete</button>
+        </form>
+      </div>
+    </div>
+    {% empty %}
+    <div class="py-12 px-6 text-center text-sm text-[#6E6E73] dark:text-[#A1A1A6]">
+      No subscriptions found. Click "+ New Subscription" to add one.
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Desktop Table View -->
+  <div class="hidden md:block overflow-x-auto">
     <table class="w-full text-left border-collapse">
       <thead>
         <tr class="border-b border-black/[0.06] dark:border-white/[0.08] text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
           <th class="py-3.5 pl-5 pr-2 w-8">
-            <input type="checkbox" onclick="document.querySelectorAll('.sub-row-check').forEach(c => c.checked = this.checked)" class="rounded-md border-black/20 dark:border-white/20 bg-transparent text-[#0071E3]">
+            <input type="checkbox" onclick="document.querySelectorAll('.sub-row-check').forEach(c => c.checked = this.checked)" class="rounded-md border-black/20 dark:border-white/20 text-[#0071E3] dark:text-[#0A84FF]">
           </th>
-          <th class="py-3.5 px-4 font-medium">Service</th>
-          <th class="py-3.5 px-4 font-medium">Category</th>
-          <th class="py-3.5 px-4 font-medium">Billing Cycle</th>
-          <th class="py-3.5 px-4 font-medium">Next Payment</th>
-          <th class="py-3.5 px-4 font-medium">Payment Method</th>
-          <th class="py-3.5 px-4 font-medium text-right">Price</th>
-          <th class="py-3.5 px-5 font-medium text-right">Actions</th>
+          <th class="py-3.5 px-4 font-medium whitespace-nowrap">Service</th>
+          <th class="py-3.5 px-4 font-medium whitespace-nowrap">Category</th>
+          <th class="py-3.5 px-4 font-medium whitespace-nowrap">Billing Cycle</th>
+          <th class="py-3.5 px-4 font-medium whitespace-nowrap">Next Payment</th>
+          <th class="py-3.5 px-4 font-medium whitespace-nowrap">Payment Method</th>
+          <th class="py-3.5 px-4 font-medium text-right whitespace-nowrap">Price</th>
+          <th class="py-3.5 px-5 font-medium text-right whitespace-nowrap">Actions</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-sm">
         {% for sub in subscriptions %}
         <tr class="{% if sub.inactive %}opacity-50{% endif %} hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors">
           <td class="py-4 pl-5 pr-2">
-            <input type="checkbox" name="selected_ids" value="{{ sub.id }}" form="bulk-subs-form" class="sub-row-check rounded-md border-black/20 dark:border-white/20 bg-transparent text-[#0071E3]">
+            <input type="checkbox" name="selected_ids" value="{{ sub.id }}" form="bulk-subs-form" class="sub-row-check rounded-md border-black/20 dark:border-white/20 text-[#0071E3] dark:text-[#0A84FF]">
           </td>
           <td class="py-4 px-4">
-            <div class="flex items-center space-x-3.5">
+            <div class="flex items-center space-x-3.5 min-w-0">
               {% if sub.logo_url %}
-              <img src="{{ sub.logo_url }}" alt="{{ sub.name }}" class="w-10 h-10 object-contain rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#202024] p-1">
+              <img src="{{ sub.logo_url }}" alt="{{ sub.name }}" class="w-10 h-10 object-contain rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#202024] p-1 shrink-0">
               {% else %}
-              <div class="w-10 h-10 rounded-xl bg-[#F2F2F7] dark:bg-[#202024] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-center text-xs font-semibold font-mono">{{ sub.initials }}</div>
+              <div class="w-10 h-10 rounded-xl bg-[#F2F2F7] dark:bg-[#202024] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-center text-xs font-semibold font-mono shrink-0">{{ sub.initials }}</div>
               {% endif %}
-              <div>
-                <div class="font-medium">
+              <div class="min-w-0">
+                <div class="font-medium whitespace-nowrap truncate max-w-[220px]">
                   {% if sub.url %}
                   <a href="{{ sub.url }}" target="_blank" rel="noopener noreferrer" class="hover:text-[#0071E3] dark:hover:text-[#0A84FF] transition-colors">{{ sub.name }}</a>
                   {% else %}
                   {{ sub.name }}
                   {% endif %}
                 </div>
-                <div class="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+                <div class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] whitespace-nowrap truncate max-w-[260px]">
                   {% if sub.inactive %}Paused{% elif not sub.auto_renew %}Manual renewal{% else %}Auto-renew{% endif %}
                   {% if sub.payer %} · {{ sub.payer.name }}{% endif %}
                   {% if sub.cancellation_date %} · Cancel by {{ sub.cancellation_date|date:"M d, Y" }}{% endif %}
@@ -110,11 +218,11 @@
               </div>
             </div>
           </td>
-          <td class="py-4 px-4 text-[#6E6E73] dark:text-[#A1A1A6]">{{ sub.category.name|default:"—" }}</td>
-          <td class="py-4 px-4 text-[#6E6E73] dark:text-[#A1A1A6]">{{ sub.cycle_label }}</td>
-          <td class="py-4 px-4 tnum">{{ sub.next_payment|date:"M d, Y" }}</td>
-          <td class="py-4 px-4 text-[#6E6E73] dark:text-[#A1A1A6]">{{ sub.payment_method.name|default:"—" }}</td>
-          <td class="py-4 px-4 text-right tnum">
+          <td class="py-4 px-4 text-[#6E6E73] dark:text-[#A1A1A6] whitespace-nowrap">{{ sub.category.name|default:"—" }}</td>
+          <td class="py-4 px-4 text-[#6E6E73] dark:text-[#A1A1A6] whitespace-nowrap">{{ sub.cycle_label }}</td>
+          <td class="py-4 px-4 tnum whitespace-nowrap">{{ sub.next_payment|date:"M d, Y" }}</td>
+          <td class="py-4 px-4 text-[#6E6E73] dark:text-[#A1A1A6] whitespace-nowrap">{{ sub.payment_method.name|default:"—" }}</td>
+          <td class="py-4 px-4 text-right tnum whitespace-nowrap">
             <div class="font-semibold">{{ sub.formatted_price }}</div>
             {% if sub.is_different_currency and user_settings.show_original_price %}
             <div class="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">{{ sub.formatted_converted_price }}</div>
@@ -172,10 +280,10 @@
   </div>
 </section>
 
-<div id="subscription-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="w-full max-w-lg apple-card p-6 max-h-[90vh] overflow-y-auto animate-modal-card">
+<div id="subscription-modal" data-modal-backdrop class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeSubscriptionModal()">
+  <div class="w-full max-w-lg apple-card p-6 max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between pb-4 mb-5 border-b border-black/[0.06] dark:border-white/[0.08]">
-      <h2 id="sub-modal-title" class="text-base font-semibold tracking-tight">New Subscription</h2>
+      <h2 id="sub-modal-title" class="text-base font-semibold tracking-tight whitespace-nowrap">New Subscription</h2>
       <button type="button" onclick="closeSubscriptionModal()" class="apple-btn w-7 h-7 rounded-full bg-black/[0.05] dark:bg-white/[0.08] flex items-center justify-center text-xs text-[#6E6E73] dark:text-[#A1A1A6]">✕</button>
     </div>
 
@@ -185,17 +293,17 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div class="sm:col-span-2">
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Service Name</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Service Name</label>
           <input type="text" name="name" id="sub-name" required class="apple-input w-full h-10 px-3.5 text-sm">
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Price</label>
-          <input type="number" step="0.01" name="price" id="sub-price" required class="apple-input w-full h-10 px-3.5 text-sm tnum">
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Price</label>
+          <input type="number" step="0.01" min="0" name="price" id="sub-price" required class="apple-input w-full h-10 px-3.5 text-sm tnum">
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Currency</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Currency</label>
           <select name="currency_id" id="sub-currency" class="apple-input w-full h-10 px-3 text-sm">
             {% for curr in currencies %}
             <option value="{{ curr.id }}" {% if main_currency and curr.id == main_currency.id %}selected{% endif %}>{{ curr.code }} ({{ curr.symbol }})</option>
@@ -204,7 +312,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Billing Cycle</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Billing Cycle</label>
           <select name="cycle" id="sub-cycle" class="apple-input w-full h-10 px-3 text-sm">
             <option value="1">Daily</option>
             <option value="2">Weekly</option>
@@ -215,22 +323,22 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Every N Cycles</label>
-          <input type="number" min="1" max="36" name="frequency" id="sub-frequency" value="1" class="apple-input w-full h-10 px-3.5 text-sm tnum">
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Every N Cycles</label>
+          <input type="number" min="1" max="365" name="frequency" id="sub-frequency" value="1" class="apple-input w-full h-10 px-3.5 text-sm tnum">
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Next Payment Date</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Next Payment Date</label>
           <input type="date" name="next_payment" id="sub-next-payment" required class="apple-input w-full h-10 px-3.5 text-sm tnum">
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Cancellation Reminder Date</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Cancellation Reminder</label>
           <input type="date" name="cancellation_date" id="sub-cancellation-date" class="apple-input w-full h-10 px-3.5 text-sm tnum">
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Category</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Category</label>
           <select name="category_id" id="sub-category" class="apple-input w-full h-10 px-3 text-sm">
             <option value="">None</option>
             {% for cat in categories %}
@@ -240,7 +348,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Payment Method</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Payment Method</label>
           <select name="payment_method_id" id="sub-payment-method" class="apple-input w-full h-10 px-3 text-sm">
             <option value="">None</option>
             {% for pm in payment_methods %}
@@ -250,7 +358,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Paid By</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Paid By</label>
           <select name="payer_id" id="sub-payer" class="apple-input w-full h-10 px-3 text-sm">
             <option value="">Default</option>
             {% for member in household_members %}
@@ -260,36 +368,36 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Service URL</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Service URL</label>
           <input type="url" name="url" id="sub-url" placeholder="https://..." class="apple-input w-full h-10 px-3.5 text-sm">
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Logo URL (optional)</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Logo URL (optional)</label>
           <input type="text" name="logo_url" id="sub-logo-url" placeholder="https://..." class="apple-input w-full h-10 px-3.5 text-sm">
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Or Upload Logo File</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Or Upload Logo File</label>
           <input type="file" name="logo_file" accept="image/*" class="w-full text-xs text-[#6E6E73] dark:text-[#A1A1A6] file:mr-3 file:py-1.5 file:px-3 file:border-0 file:rounded-lg file:bg-black/[0.06] dark:file:bg-white/[0.08] file:text-[#1D1D1F] dark:file:text-[#F5F5F7]">
         </div>
 
         <div class="sm:col-span-2">
-          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">Notes</label>
+          <label class="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5 whitespace-nowrap">Notes</label>
           <textarea name="notes" id="sub-notes" rows="2" class="apple-input w-full p-3 text-sm"></textarea>
         </div>
 
-        <div class="sm:col-span-2 flex flex-wrap items-center gap-6 pt-1 text-xs">
-          <label class="inline-flex items-center space-x-2">
-            <input type="checkbox" name="auto_renew" id="sub-auto-renew" checked class="rounded-md border-black/20 dark:border-white/20 text-[#0071E3]">
+        <div class="sm:col-span-2 flex flex-wrap items-center gap-5 pt-1 text-xs">
+          <label class="inline-flex items-center space-x-2 whitespace-nowrap">
+            <input type="checkbox" name="auto_renew" id="sub-auto-renew" checked class="rounded-md border-black/20 dark:border-white/20 text-[#0071E3] dark:text-[#0A84FF]">
             <span>Auto-renews</span>
           </label>
-          <label class="inline-flex items-center space-x-2">
-            <input type="checkbox" name="notify" id="sub-notify" checked class="rounded-md border-black/20 dark:border-white/20 text-[#0071E3]">
+          <label class="inline-flex items-center space-x-2 whitespace-nowrap">
+            <input type="checkbox" name="notify" id="sub-notify" checked class="rounded-md border-black/20 dark:border-white/20 text-[#0071E3] dark:text-[#0A84FF]">
             <span>Enable notifications</span>
           </label>
-          <label class="inline-flex items-center space-x-2">
-            <input type="checkbox" name="inactive" id="sub-inactive" class="rounded-md border-black/20 dark:border-white/20 text-[#0071E3]">
+          <label class="inline-flex items-center space-x-2 whitespace-nowrap">
+            <input type="checkbox" name="inactive" id="sub-inactive" class="rounded-md border-black/20 dark:border-white/20 text-[#0071E3] dark:text-[#0A84FF]">
             <span>Paused / Inactive</span>
           </label>
         </div>
@@ -297,7 +405,7 @@
 
       <div class="flex items-center justify-end space-x-3 pt-4 border-t border-black/[0.06] dark:border-white/[0.08]">
         <button type="button" onclick="closeSubscriptionModal()" class="apple-btn px-4 py-2 text-xs font-medium rounded-full bg-black/[0.05] dark:bg-white/[0.08]">Cancel</button>
-        <button type="submit" class="apple-btn px-5 py-2 text-xs font-medium bg-[#0071E3] dark:bg-[#0A84FF] text-white rounded-full shadow-sm">Save Subscription</button>
+        <button type="submit" class="apple-btn px-5 py-2 text-xs font-medium mk-btn-primary rounded-full shadow-sm">Save Subscription</button>
       </div>
     </form>
   </div>
@@ -322,7 +430,7 @@
     document.getElementById('sub-auto-renew').checked = true;
     document.getElementById('sub-notify').checked = true;
     document.getElementById('sub-inactive').checked = false;
-    document.getElementById('subscription-modal').classList.remove('hidden');
+    window.MyKeep ? window.MyKeep.openModal('subscription-modal') : document.getElementById('subscription-modal').classList.remove('hidden');
   }
 
   function editSubscription(btn) {
@@ -344,15 +452,15 @@
     document.getElementById('sub-auto-renew').checked = btn.dataset.autoRenew === 'true';
     document.getElementById('sub-notify').checked = btn.dataset.notify === 'true';
     document.getElementById('sub-inactive').checked = btn.dataset.inactive === 'true';
-    document.getElementById('subscription-modal').classList.remove('hidden');
+    window.MyKeep ? window.MyKeep.openModal('subscription-modal') : document.getElementById('subscription-modal').classList.remove('hidden');
   }
 
   function closeSubscriptionModal() {
-    document.getElementById('subscription-modal').classList.add('hidden');
+    window.MyKeep ? window.MyKeep.closeModal('subscription-modal') : document.getElementById('subscription-modal').classList.add('hidden');
   }
 
   if (new URLSearchParams(window.location.search).get('add') === '1') {
-    openSubscriptionModal();
+    document.addEventListener('DOMContentLoaded', openSubscriptionModal);
   }
 </script>
 {% endblock %}

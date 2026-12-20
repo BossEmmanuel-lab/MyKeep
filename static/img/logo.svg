@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <!-- Deep Obsidian App Icon Base -->
+    <linearGradient id="mk-surface" x1="16" y1="8" x2="112" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E222B"/>
+      <stop offset="55%" stop-color="#111318"/>
+      <stop offset="100%" stop-color="#090A0D"/>
+    </linearGradient>
+
+    <!-- Subtle Ambient Blue Rim Glow -->
+    <radialGradient id="mk-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(96 24) rotate(135) scale(94)">
+      <stop offset="0%" stop-color="#0A84FF" stop-opacity="0.35"/>
+      <stop offset="55%" stop-color="#0A84FF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0A84FF" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Specular Glass Inner Border -->
+    <linearGradient id="mk-border" x1="64" y1="4" x2="64" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+    </linearGradient>
+
+    <!-- Left Fold (Luminous White Ribbon) -->
+    <linearGradient id="mk-left" x1="28" y1="30" x2="68" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#DCE4F0"/>
+    </linearGradient>
+
+    <!-- Right Fold (Signature Electric Blue Ribbon) -->
+    <linearGradient id="mk-right" x1="64" y1="30" x2="100" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4CC0FF"/>
+      <stop offset="50%" stop-color="#0A84FF"/>
+      <stop offset="100%" stop-color="#005AD6"/>
+    </linearGradient>
+
+    <!-- Soft Shadow Cast by White Fold Onto Blue Ribbon -->
+    <linearGradient id="mk-fold-shadow" x1="62" y1="67" x2="77" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#001B44" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#001B44" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- App Icon Squircle Clip -->
+    <clipPath id="mk-icon-clip">
+      <rect x="4" y="4" width="120" height="120" rx="28"/>
+    </clipPath>
+
+    <!-- Exact Symmetric "M" Bookmark Monogram Clip (centered at x=64) -->
+    <clipPath id="mk-m-clip">
+      <path d="M28 36.5C28 32.9 30.9 30 34.5 30H36.5C39.2 30 41.7 31.3 43.3 33.4L64 60L84.7 33.4C86.3 31.3 88.8 30 91.5 30H93.5C97.1 30 100 32.9 100 36.5V91.5C100 95.1 96.1 97.3 93 95.4L84 89.8V59.6L67.6 80.7C65.8 83 62.2 83 60.4 80.7L44 59.6V89.8L35 95.4C31.9 97.3 28 95.1 28 91.5V36.5Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- App Icon Container -->
+  <g clip-path="url(#mk-icon-clip)">
+    <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#mk-surface)"/>
+    <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#mk-glow)"/>
+  </g>
+  <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="27.25" stroke="url(#mk-border)" stroke-width="1.5"/>
+
+  <!-- Clipped Symmetric M Ribbon -->
+  <g clip-path="url(#mk-m-clip)">
+    <!-- Base: Electric Blue Right Half -->
+    <rect x="28" y="30" width="72" height="68" fill="url(#mk-right)"/>
+
+    <!-- Fold Shadow on Blue Ribbon -->
+    <polygon points="64,60 77,43 85,72 64,86" fill="url(#mk-fold-shadow)"/>
+
+    <!-- Left White Ribbon Folding Cleanly Over Center Apex -->
+    <path d="M28 30H45L74.5 69.2C76.2 71.4 76 74.6 74 76.6L62 100H28V30Z" fill="url(#mk-left)"/>
+  </g>
+</svg>

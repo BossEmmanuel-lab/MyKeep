@@ -1,20 +1,36 @@
 FROM python:3.12-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DEFAULT_TIMEOUT=120 \
+    PIP_RETRIES=5
 
 WORKDIR /app
 
-COPY requirements.txt /app/
-RUN pip install --no-cache-dir -r requirements.txt
+# Install Python dependencies first so this layer stays cached across code changes
+COPY requirements.txt ./
+RUN pip install -r requirements.txt
 
-COPY . /app/
+ARG APP_VERSION=dev
+ARG GIT_SHA=unknown
+ARG BUILD_DATE=unknown
 
-RUN mkdir -p /app/data /app/media/logos /app/media/wishlist
+LABEL org.opencontainers.image.title="MyKeep" \
+      org.opencontainers.image.description="Self-hosted subscription & wishlist tracker" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${GIT_SHA}" \
+      org.opencontainers.image.created="${BUILD_DATE}"
+
+ENV APP_VERSION=${APP_VERSION}
+
+COPY . ./
+
+RUN mkdir -p /app/data/logs /app/media/logos /app/media/wishlist && chmod +x /app/scripts/entrypoint.sh
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=3)" || exit 1
 
-CMD ["sh", "-c", "python manage.py migrate && gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 2"]
+CMD ["/app/scripts/entrypoint.sh"]

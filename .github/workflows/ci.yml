@@ -2,14 +2,72 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional SemVer release version to publish (e.g. v1.0.0 or v1.0.0-rc.1)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  lint:
+    name: Lint & Static Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install linter
+        run: pip install --no-cache-dir ruff
+
+      - name: Run Ruff lint
+        run: ruff check app core manage.py --select E9,F63,F7,F82,F401,W605
+
+  security:
+    name: Security Scan (Bandit & pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install security scanners & dependencies
+        run: |
+          pip install --no-cache-dir -r requirements.txt bandit pip-audit
+
+      - name: Run Bandit SAST
+        run: bandit -r app core -ll -x app/tests.py
+
+      - name: Audit Python dependencies
+        run: pip-audit -r requirements.txt
+
   test:
+    name: Django Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
 
@@ -26,13 +84,258 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt coverage
 
-      - name: Run Django system checks & migrations
+      - name: Check for missing migrations
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run Django system & deploy checks
+        env:
+          DEBUG: "False"
+          SECRET_KEY: "ci-ephemeral-secret-key-with-sufficient-entropy-for-deploy-checks-1234567890"
+          ALLOWED_HOSTS: "localhost,127.0.0.1"
         run: |
           python manage.py check
           python manage.py migrate
 
-      - name: Run test suite
+      - name: Run test suite with coverage
         run: |
-          python manage.py test
+          coverage run --source=app,core manage.py test --verbosity=2
+          coverage report --fail-under=60
+
+  docker-and-k6:
+    name: Docker Build, Smoke & k6 Verification
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Prepare clean runtime environment
+        run: |
+          cp .env.example .env
+          rm -rf data/mykeep.db data/mykeep.db-*
+          mkdir -p data/logs media/logos media/wishlist
+
+      - name: Build and start Docker Compose stack
+        run: docker compose up -d --build
+
+      - name: Wait for MyKeep health endpoint
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health/ | grep -q '"status": "ok"'; then
+              echo "MyKeep is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Verify first-time deployment redirects to signup
+        run: |
+          location=$(curl -sS -o /dev/null -w "%{redirect_url}" http://127.0.0.1:8000/)
+          echo "Root redirect target: $location"
+          echo "$location" | grep -q "/register/"
+
+      - name: Run k6 smoke test
+        if: hashFiles('k6/smoke.js') != ''
+        run: |
+          docker run --rm --network host -v "$PWD/k6:/scripts" grafana/k6 run -e BASE_URL=http://127.0.0.1:8000 /scripts/smoke.js
+
+      - name: Run k6 rate-limit verification
+        if: hashFiles('k6/ratelimit.js') != ''
+        run: |
+          docker run --rm --network host -v "$PWD/k6:/scripts" grafana/k6 run -e BASE_URL=http://127.0.0.1:8000 /scripts/ratelimit.js
+
+      - name: Tear down Docker stack
+        if: always()
+        run: |
+          docker compose logs --tail 50
+          docker compose down -v
+
+  release-and-package:
+    name: Build & Publish to Docker Hub, GHCR & Release
+    runs-on: ubuntu-latest
+    needs: [lint, security, test, docker-and-k6]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate Docker Hub credentials
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::Missing DOCKERHUB_USERNAME or DOCKERHUB_TOKEN repository secret."
+            exit 1
+          fi
+
+      - name: Determine SemVer metadata & Docker tags
+        id: meta
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_REPO_OVERRIDE: ${{ vars.DOCKERHUB_REPO }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          BUILD_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          GHCR_IMAGE="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+
+          if [ -n "${DOCKERHUB_REPO_OVERRIDE}" ]; then
+            DOCKERHUB_IMAGE="docker.io/$(echo "${DOCKERHUB_REPO_OVERRIDE}" | tr '[:upper:]' '[:lower:]')"
+          else
+            DOCKERHUB_USER_LOWER=$(echo "${DOCKERHUB_USERNAME}" | tr '[:upper:]' '[:lower:]')
+            DOCKERHUB_IMAGE="docker.io/${DOCKERHUB_USER_LOWER}/mykeep"
+          fi
+
+          RAW_VERSION=""
+          if [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RAW_VERSION="${GITHUB_REF_NAME}"
+          elif [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${INPUT_VERSION}" ]]; then
+            RAW_VERSION="${INPUT_VERSION}"
+          fi
+
+          TAGS=()
+          if [ -n "${RAW_VERSION}" ]; then
+            SEMVER="${RAW_VERSION#v}"
+            if [[ ! "${SEMVER}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-([0-9A-Za-z.-]+))?$ ]]; then
+              echo "::error::Invalid SemVer version '${RAW_VERSION}'. Expected vMAJOR.MINOR.PATCH[-PRERELEASE]."
+              exit 1
+            fi
+            MAJOR="${BASH_REMATCH[1]}"
+            MINOR="${BASH_REMATCH[2]}"
+            PRERELEASE="${BASH_REMATCH[5]:-}"
+
+            TAG="v${SEMVER}"
+            IS_RELEASE="true"
+            if [ -n "${PRERELEASE}" ]; then
+              IS_PRERELEASE="true"
+            else
+              IS_PRERELEASE="false"
+            fi
+
+            for IMG in "${DOCKERHUB_IMAGE}" "${GHCR_IMAGE}"; do
+              TAGS+=("${IMG}:${SEMVER}")
+              TAGS+=("${IMG}:v${SEMVER}")
+              TAGS+=("${IMG}:sha-${SHORT_SHA}")
+              if [ "${IS_PRERELEASE}" = "false" ]; then
+                TAGS+=("${IMG}:${MAJOR}.${MINOR}")
+                TAGS+=("${IMG}:${MAJOR}")
+                TAGS+=("${IMG}:latest")
+              fi
+            done
+          else
+            SEMVER="main-${SHORT_SHA}"
+            TAG="main-${SHORT_SHA}"
+            IS_RELEASE="false"
+            IS_PRERELEASE="false"
+
+            for IMG in "${DOCKERHUB_IMAGE}" "${GHCR_IMAGE}"; do
+              TAGS+=("${IMG}:main")
+              TAGS+=("${IMG}:edge")
+              TAGS+=("${IMG}:sha-${SHORT_SHA}")
+            done
+          fi
+
+          {
+            echo "version=${SEMVER}"
+            echo "tag=${TAG}"
+            echo "is_release=${IS_RELEASE}"
+            echo "is_prerelease=${IS_PRERELEASE}"
+            echo "short_sha=${SHORT_SHA}"
+            echo "build_date=${BUILD_DATE}"
+            echo "dockerhub_image=${DOCKERHUB_IMAGE#docker.io/}"
+            echo "ghcr_image=${GHCR_IMAGE}"
+            echo "tags<<EOF"
+            printf '%s\n' "${TAGS[@]}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push multi-arch Docker image (Docker Hub & GHCR)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            GIT_SHA=${{ github.sha }}
+            BUILD_DATE=${{ steps.meta.outputs.build_date }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.build_date }}
+            org.opencontainers.image.title=MyKeep
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build release source archives & checksums
+        if: steps.meta.outputs.is_release == 'true'
+        run: |
+          mkdir -p dist
+          TAG="${{ steps.meta.outputs.tag }}"
+          git archive --format=tar.gz --prefix="mykeep-${TAG}/" -o "dist/mykeep-${TAG}.tar.gz" HEAD
+          git archive --format=zip --prefix="mykeep-${TAG}/" -o "dist/mykeep-${TAG}.zip" HEAD
+          (cd dist && sha256sum "mykeep-${TAG}.tar.gz" "mykeep-${TAG}.zip" > SHA256SUMS.txt)
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.is_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: MyKeep ${{ steps.meta.outputs.tag }}
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          generate_release_notes: true
+          body: |
+            ### Docker Hub
+            ```bash
+            docker pull ${{ steps.meta.outputs.dockerhub_image }}:${{ steps.meta.outputs.version }}
+            docker pull ${{ steps.meta.outputs.dockerhub_image }}:latest
+            ```
+
+            ### GitHub Container Registry (GHCR)
+            ```bash
+            docker pull ${{ steps.meta.outputs.ghcr_image }}:${{ steps.meta.outputs.version }}
+            docker pull ${{ steps.meta.outputs.ghcr_image }}:latest
+            ```
+          files: |
+            dist/mykeep-${{ steps.meta.outputs.tag }}.tar.gz
+            dist/mykeep-${{ steps.meta.outputs.tag }}.zip
+            dist/SHA256SUMS.txt

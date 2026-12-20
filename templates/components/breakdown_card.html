@@ -1,0 +1,48 @@
+<section class="mk-surface p-6 mk-stagger">
+  <div class="flex items-center justify-between gap-2 mb-5">
+    <div class="min-w-0">
+      <h2 class="font-display text-sm font-semibold tracking-tight whitespace-nowrap truncate">{{ title }}</h2>
+      <p class="text-xs text-[#6E6E73] dark:text-[#A1A1A6] whitespace-nowrap truncate">{{ subtitle }}</p>
+    </div>
+  </div>
+
+  {% if rows %}
+  <div class="flex justify-center mb-5">
+    <div class="relative w-36 h-36 flex items-center justify-center">
+      <svg viewBox="0 0 100 100" class="w-full h-full -rotate-90 overflow-visible">
+        <circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="9" class="text-black/[0.06] dark:text-white/[0.07]" />
+        {% for row in rows %}
+        <circle cx="50" cy="50" r="40" fill="none" stroke="{{ row.color }}" stroke-width="9" stroke-linecap="round"
+                stroke-dasharray="{{ row.dash_array }}" stroke-dashoffset="{{ row.dash_offset }}" class="donut-segment" />
+        {% endfor %}
+      </svg>
+      <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+        <span class="text-[10px] font-mono uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1A6] whitespace-nowrap">{{ center_label }}</span>
+        <span class="font-mono text-sm font-semibold tnum whitespace-nowrap mt-0.5">{{ rows|length }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="space-y-3.5 text-sm">
+    {% for row in rows %}
+    <div>
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <div class="flex items-center space-x-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ row.color }}"></span>
+          <span class="font-medium truncate">{{ row.name }}</span>
+        </div>
+        <div class="text-right font-mono tnum whitespace-nowrap shrink-0 text-xs">
+          <span class="font-semibold">{{ row.formatted }}</span>
+          <span class="text-[#6E6E73] dark:text-[#A1A1A6] ml-1">{{ row.share_pct }}%</span>
+        </div>
+      </div>
+      <div class="w-full h-1.5 rounded-full bg-black/[0.06] dark:bg-white/[0.07] overflow-hidden">
+        <div class="h-full rounded-full mk-bar-x" style="width: {{ row.share_pct }}%; background-color: {{ row.color }}"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="py-8 text-center text-sm text-[#6E6E73] dark:text-[#A1A1A6]">{{ empty_text }}</div>
+  {% endif %}
+</section>
